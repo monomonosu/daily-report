@@ -19,6 +19,9 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "node_modules/**",
+    // Prisma generated files
+    "src/generated/**",
+    "prisma/**",
   ]),
   {
     files: ["**/*.ts", "**/*.tsx"],

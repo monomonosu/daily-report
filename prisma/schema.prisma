@@ -1,0 +1,158 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ============================================
+// 営業マスタ (SalesPerson)
+// ============================================
+model SalesPerson {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  managerId Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // 自己参照リレーション（上長・部下関係）
+  manager      SalesPerson?  @relation("ManagerSubordinate", fields: [managerId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  subordinates SalesPerson[] @relation("ManagerSubordinate")
+
+  // 日報との関係
+  dailyReports DailyReport[]
+
+  // コメントとの関係（コメント投稿者として）
+  comments Comment[]
+
+  @@map("sales_persons")
+}
+
+// ============================================
+// 顧客マスタ (Customer)
+// ============================================
+model Customer {
+  id        Int      @id @default(autoincrement())
+  name      String
+  address   String?
+  phone     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // 訪問記録との関係
+  visitRecords VisitRecord[]
+
+  @@map("customers")
+}
+
+// ============================================
+// 日報 (DailyReport)
+// ============================================
+model DailyReport {
+  id            Int      @id @default(autoincrement())
+  salesPersonId Int
+  reportDate    DateTime
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // 営業担当者との関係
+  salesPerson SalesPerson @relation(fields: [salesPersonId], references: [id], onDelete: Cascade)
+
+  // 訪問記録、Problem、Planとの関係
+  visitRecords VisitRecord[]
+  problems     Problem[]
+  plans        Plan[]
+
+  // 同一営業担当者・同一日付の日報は1件のみ
+  @@unique([salesPersonId, reportDate])
+  @@map("daily_reports")
+}
+
+// ============================================
+// 訪問記録 (VisitRecord)
+// ============================================
+model VisitRecord {
+  id            Int      @id @default(autoincrement())
+  dailyReportId Int
+  customerId    Int
+  content       String
+  visitTime     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // 日報との関係
+  dailyReport DailyReport @relation(fields: [dailyReportId], references: [id], onDelete: Cascade)
+
+  // 顧客との関係
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  @@map("visit_records")
+}
+
+// ============================================
+// 課題・相談 (Problem)
+// ============================================
+model Problem {
+  id            Int      @id @default(autoincrement())
+  dailyReportId Int
+  content       String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // 日報との関係
+  dailyReport DailyReport @relation(fields: [dailyReportId], references: [id], onDelete: Cascade)
+
+  // コメントとの関係
+  comments Comment[]
+
+  @@map("problems")
+}
+
+// ============================================
+// 予定 (Plan)
+// ============================================
+model Plan {
+  id            Int      @id @default(autoincrement())
+  dailyReportId Int
+  content       String
+  isCompleted   Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // 日報との関係
+  dailyReport DailyReport @relation(fields: [dailyReportId], references: [id], onDelete: Cascade)
+
+  // コメントとの関係
+  comments Comment[]
+
+  @@map("plans")
+}
+
+// ============================================
+// コメント (Comment)
+// ============================================
+model Comment {
+  id            Int      @id @default(autoincrement())
+  salesPersonId Int
+  problemId     Int?
+  planId        Int?
+  content       String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // コメント投稿者（上長）との関係
+  salesPerson SalesPerson @relation(fields: [salesPersonId], references: [id], onDelete: Cascade)
+
+  // Problem または Plan との関係（どちらか一方）
+  problem Problem? @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  plan    Plan?    @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@map("comments")
+}
